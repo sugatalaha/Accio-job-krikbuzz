@@ -22,22 +22,41 @@ services:
       retries: 10
   backend:
     build: ./backend
+    command: >-
+      sh -c 'if [ "$$APP_MODE" = "production" ]; then npm start; else npm run dev; fi'
     environment:
+      APP_MODE: ${APP_MODE:-development}
+      NODE_ENV: ${NODE_ENV:-development}
       DATABASE_URL: ${DATABASE_URL:-postgres://krikbuzz:krikbuzz@postgres:5432/krikbuzz}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
       BACKEND_PORT: ${BACKEND_PORT:-4000}
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
     ports: ["4000:4000"]
+    volumes:
+      - ./backend:/app
+      - backend_node_modules:/app/node_modules
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
   frontend:
     build: ./frontend
+    command: >-
+      sh -c 'if [ "$$APP_MODE" = "production" ]; then npm run build && npm start; else npm run dev; fi'
     environment:
+      APP_MODE: ${APP_MODE:-development}
+      NODE_ENV: ${NODE_ENV:-development}
+      WATCHPACK_POLLING: ${WATCHPACK_POLLING:-true}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
       NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:4000}
     ports: ["3000:3000"]
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
     depends_on: [backend]
 volumes:
   postgres_data:
+  backend_node_modules:
+  frontend_node_modules:

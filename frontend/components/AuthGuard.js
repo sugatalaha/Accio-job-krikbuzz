@@ -1,31 +1,17 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-const publicPaths = ["/login", "/signup"];
-
 export default function AuthGuard({ children }) {
-  const pathname = usePathname();
-  const router = useRouter();
   const [checking, setChecking] = useState(true);
-  const isPublicPath = publicPaths.includes(pathname);
 
   useEffect(() => {
-    if (isPublicPath) {
-      setChecking(false);
-      return;
-    }
-
-    const token = window.localStorage.getItem("krikbuzz_token");
-    if (!token) {
-      router.replace("/login");
-      return;
-    }
+    // The match centre is intentionally readable without an account. Actions
+    // that need identity open the inline auth modal instead.
     setChecking(false);
-  }, [isPublicPath, router]);
+  }, []);
 
-  if (isPublicPath || !checking) return children;
+  if (!checking) return children;
 
   return (
     <main>

@@ -11,6 +11,17 @@ docker compose up --build
 
 Open `http://localhost:3000`. The API is at `http://localhost:4000`; health can be checked with `curl http://localhost:4000/api/health`.
 
+The default `APP_MODE=development` runs the backend with `node --watch` and the frontend with `next dev`. Source folders are mounted into the containers, so edits to application code are reflected without rebuilding or restarting the containers. Rebuild only after changing a `package.json`, lockfile, Dockerfile, or dependency.
+
+For production-style commands, set these values in `.env`:
+
+```env
+APP_MODE=production
+NODE_ENV=production
+```
+
+Then run `docker compose up --build`. The backend uses `npm start` and the frontend uses `next start`.
+
 Seed users are `admin@krikbuzz.local` and `fan@krikbuzz.local`, both using password `password`. The database initialization scripts run on the first Postgres volume initialization.
 
 Run the smoke test after startup:
