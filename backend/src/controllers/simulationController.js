@@ -1,5 +1,6 @@
 import { pool } from "../db/index.js";
 import { broadcast } from "../realtime.js";
+import { enrichCommentary } from "../services/commentaryService.js";
 import { validMatch } from "./matchController.js";
 
 export async function deliver(matchId) {
@@ -25,7 +26,6 @@ export async function deliver(matchId) {
     const wicket = Math.random() < 0.04;
     const batter = ["R. Sharma", "S. Iyer", "S. Gill"][last % 3];
     const bowler = ["M. Starc", "J. Bumrah", "R. Jadeja"][last % 3];
-    const commentary = `${batter} scores ${runs} run${runs === 1 ? "" : "s"} off ${bowler}.`;
     const result = await client.query(
       "INSERT INTO balls(match_id,seq,innings,over_num,ball_num,batter,bowler,runs,wicket,commentary) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *",
       [
@@ -38,7 +38,7 @@ export async function deliver(matchId) {
         bowler,
         runs,
         wicket,
-        commentary,
+        null,
       ],
     );
     await client.query(
@@ -48,6 +48,9 @@ export async function deliver(matchId) {
     await client.query("COMMIT");
     const delivery = result.rows[0];
     broadcast(matchId, { type: "ball", ...delivery });
+    void enrichCommentary(delivery).catch((error) =>
+      console.error("Commentary update failed:", error),
+    );
     return delivery;
   } catch (error) {
     await client.query("ROLLBACK");

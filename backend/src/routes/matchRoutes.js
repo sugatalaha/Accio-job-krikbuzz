@@ -11,12 +11,11 @@ import { simulate } from "../controllers/simulationController.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 
 const router = Router();
-router.use(requireAuth);
 router.get("/", listMatches);
 router.get("/:id/balls", listBalls);
-router.post("/:id/predictions", createPrediction);
+router.post("/:id/predictions", requireAuth, createPrediction);
 router.get("/:id/leaderboard", getLeaderboard);
-router.post("/:id/chat", createChatMessage);
-router.post("/:id/ask", askMatch);
+router.post("/:id/chat", requireAuth, createChatMessage);
+router.post("/:id/ask", requireAuth, askMatch);
 router.post("/:id/simulate", requireRole("admin"), simulate);
 export default router;

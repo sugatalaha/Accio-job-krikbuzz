@@ -1,5 +1,4 @@
 import { pool } from "./db/index.js";
-import { authCookieName, verifyToken } from "./middleware/auth.js";
 
 const clients = new Map();
 
@@ -10,17 +9,7 @@ export const broadcast = (matchId, message) => {
 };
 
 export const registerWebSocket = async (ws, req) => {
-  const cookie = req.headers.cookie
-    ?.split(";")
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(`${authCookieName}=`));
-  if (!cookie) return ws.close(1008, "Authentication required");
-
-  try {
-    verifyToken(decodeURIComponent(cookie.slice(authCookieName.length + 1)));
-  } catch {
-    return ws.close(1008, "Invalid authentication cookie");
-  }
+  // Live score replay is public; authenticated actions remain protected by REST.
 
   const params = new URL(req.url, "http://localhost");
   const matchId = params.searchParams.get("matchId") || "demo";
