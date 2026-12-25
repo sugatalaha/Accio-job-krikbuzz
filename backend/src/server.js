@@ -42,6 +42,9 @@ webSocketServer.on("connection", (ws, req) => {
   registerWebSocket(ws, req).catch(() => ws.close());
 });
 
-server.listen(Number(process.env.BACKEND_PORT || 4000), () => {
-  console.log("Krikbuzz backend listening");
-});
+server.listen(
+  Number(process.env.PORT || process.env.BACKEND_PORT || 4000),
+  () => {
+    console.log("Krikbuzz backend listening");
+  },
+);
