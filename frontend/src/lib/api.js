@@ -1,5 +1,5 @@
-export const API = process.env.NEXT_PUBLIC_API_URL || "https://accio-job-krikbuzz.onrender.com";
-export const WS = process.env.NEXT_PUBLIC_WS_URL || "wss://accio-job-krikbuzz.onrender.com";
+export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+export const WS = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:4000";
 
 export async function request(path, options = {}) {
   const token = typeof window !== "undefined" ? localStorage.getItem("krikbuzz_token") : null;
