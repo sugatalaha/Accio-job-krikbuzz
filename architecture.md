@@ -8,15 +8,15 @@ Krikbuzz Live is a real-time, mobile-first cricket match centre monorepo built w
 
 ```mermaid
 flowchart LR
-    Browser["Browser (Next.js App)"] -->|REST + Cookie/Bearer| Express["Express API (:4000)"]
-    Browser -->|WebSocket /ws| WS["ws Server (:4000)"]
-    Express -->|SQL Transactions| PG[("PostgreSQL 16")]
-    WS -->|Replay seq > since| PG
-    Express -->|Rate Limit 5/10s| Redis[("Redis 7")]
-    Express -->|Async Commentary| Gemini["Google Gemini API"]
-    Sim["3s Demo Simulator"] -->|deliver()| PG
-    Sim -->|broadcast ball| WS
-    Gemini -->|broadcast commentary| WS
+    Browser["Browser (Next.js App)"] -->|"REST and Cookie or Bearer"| Express["Express API (4000)"]
+    Browser -->|"WebSocket /ws"| WS["ws Server (4000)"]
+    Express -->|"SQL Transactions"| PG[("PostgreSQL 16")]
+    WS -->|"Replay missed seq"| PG
+    Express -->|"Rate Limit 5 per 10s"| Redis[("Redis 7")]
+    Express -->|"Async Commentary"| Gemini["Google Gemini API"]
+    Sim["3s Demo Simulator"] -->|"deliver"| PG
+    Sim -->|"broadcast ball"| WS
+    Gemini -->|"broadcast commentary"| WS
 ```
 
 ### Tech Stack
