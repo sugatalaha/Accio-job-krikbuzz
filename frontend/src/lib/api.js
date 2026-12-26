@@ -8,6 +8,11 @@ export async function request(path, options = {}) {
   const response = await fetch(`${API}${path}`, { ...options, headers, credentials: "include" });
   let data = {};
   try { data = await response.json(); } catch {}
-  if (!response.ok) { const error = new Error(data.error || `Request failed (${response.status})`); error.status = response.status; throw error; }
+  if (!response.ok)
+  { 
+    const error = new Error(data.error || `Request failed (${response.status})`); 
+    error.status = response.status; 
+    throw error; 
+  }
   return data;
 }

@@ -57,9 +57,7 @@ export default function AuthForm({ mode }) {
         <Link className="auth-logo" href="/">
           KRIKBUZZ
         </Link>
-        <h1 id="auth-title">
-          {isSignup ? "Create your account" : "Welcome back"}
-        </h1>
+        <h1 id="auth-title">{isSignup ? "Create your account" : "Welcome back"}</h1>
         <p className="auth-subtitle">
           {isSignup
             ? "Join the live cricket conversation."

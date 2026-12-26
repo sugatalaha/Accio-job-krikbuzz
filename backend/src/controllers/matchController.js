@@ -70,6 +70,20 @@ export const getLeaderboard = async (req, res) => {
   res.json({ leaderboard: result.rows });
 };
 
+export const listChatMessages = async (req, res) => {
+  if (!(await validMatch(req.params.id, res))) return;
+  const result = await pool.query(
+    `SELECT cm.id, cm.match_id, cm.user_id, cm.text, cm.created_at, u.name
+     FROM chat_messages cm
+     LEFT JOIN users u ON u.id = cm.user_id
+     WHERE cm.match_id=$1
+     ORDER BY cm.created_at ASC, cm.id ASC
+     LIMIT 100`,
+    [req.params.id],
+  );
+  res.json({ messages: result.rows });
+};
+
 export const createChatMessage = async (req, res) => {
   if (!(await validMatch(req.params.id, res))) return;
   const key = `chat:${req.user.id}:${req.params.id}`;
