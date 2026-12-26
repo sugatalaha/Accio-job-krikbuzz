@@ -14,22 +14,23 @@ function fallbackCommentary(ball) {
 
 export async function generateCommentary(ball) {
   if (!client) return fallbackCommentary(ball);
-
   const response = await client.models.generateContent({
     model: process.env.AI_MODEL || "gemini-3.8-flash",
-    instructions:
-      "You are a cricket commentator. Write exactly one concise, exciting sentence about the delivery. Use only the supplied facts. Do not invent shot types, fielders, score context, or outcomes. Return plain text only, with no quotes or labels.",
-    input: JSON.stringify({
+    contents: JSON.stringify({
       batter: ball.batter,
       bowler: ball.bowler,
       runs: ball.runs,
       wicket: ball.wicket,
       over: `${ball.over_num}.${ball.ball_num}`,
     }),
-    max_output_tokens: 60,
+    config: {
+      systemInstruction:
+        "You are a cricket commentator. Write exactly one concise, exciting sentence about the delivery. Use only the supplied facts. Do not invent shot types, fielders, score context, or outcomes. Return plain text only, with no quotes or labels.",
+      maxOutputTokens: 60,
+    },
   });
 
-  const commentary = response.output_text?.trim().replace(/\s+/g, " ");
+  const commentary = response.text?.trim().replace(/\s+/g, " ");
   return commentary || fallbackCommentary(ball);
 }
 
