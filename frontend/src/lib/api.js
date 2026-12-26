@@ -2,6 +2,8 @@ export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 export const WS = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:4000";
 
 export async function request(path, options = {}) {
+  console.log(API)
+  console.log(WS);
   const token = typeof window !== "undefined" ? localStorage.getItem("krikbuzz_token") : null;
   const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
