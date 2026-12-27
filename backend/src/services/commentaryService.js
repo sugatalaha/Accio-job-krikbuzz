@@ -1,6 +1,6 @@
 
 import { pool } from "../db/index.js";
-import { broadcast } from "../realtime.js";
+import { broadcast, hasViewers } from "../realtime.js";
 import {GoogleGenAI} from "@google/genai";
 
 const client = process.env.AI_API_KEY ? new GoogleGenAI({apiKey: process.env.AI_API_KEY}):null;
@@ -37,7 +37,11 @@ export async function generateCommentary(ball) {
 export async function enrichCommentary(ball) {
   let commentary;
   try {
-    commentary = await generateCommentary(ball);
+    if(!hasViewers(ball.match_id))
+    {
+      commentry=fallbackCommentary(ball);
+    }
+    else commentary = await generateCommentary(ball);
   } catch (error) {
     console.error("AI commentary failed; using fallback:", error.message);
     commentary = fallbackCommentary(ball);
