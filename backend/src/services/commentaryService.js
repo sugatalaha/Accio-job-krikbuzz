@@ -1,9 +1,6 @@
-
 import { pool } from "../db/index.js";
 import { broadcast, hasViewers } from "../realtime.js";
-import {GoogleGenAI} from "@google/genai";
-
-const client = process.env.AI_API_KEY ? new GoogleGenAI({apiKey: process.env.AI_API_KEY}):null;
+import { askGemini } from "./aiService.js";
 
 function fallbackCommentary(ball) {
   if (ball.wicket) return `${ball.batter} is dismissed by ${ball.bowler}.`;
@@ -13,35 +10,28 @@ function fallbackCommentary(ball) {
 }
 
 export async function generateCommentary(ball) {
-  if (!client) return fallbackCommentary(ball);
-  const response = await client.models.generateContent({
-    model: process.env.AI_MODEL || "gemini-3.8-flash",
-    contents: JSON.stringify({
+  if (!hasViewers(ball.match_id)) return fallbackCommentary(ball);
+
+  const commentary = await askGemini({
+    systemInstruction:
+      "You are a cricket commentator. Write exactly one concise, exciting sentence about the delivery. Use only the supplied facts. Do not invent shot types, fielders, score context, or outcomes. Return plain text only, with no quotes or labels.",
+    prompt: JSON.stringify({
       batter: ball.batter,
       bowler: ball.bowler,
       runs: ball.runs,
       wicket: ball.wicket,
       over: `${ball.over_num}.${ball.ball_num}`,
     }),
-    config: {
-      systemInstruction:
-        "You are a cricket commentator. Write exactly one concise, exciting sentence about the delivery. Use only the supplied facts. Do not invent shot types, fielders, score context, or outcomes. Return plain text only, with no quotes or labels.",
-      maxOutputTokens: 60,
-    },
+    maxOutputTokens: 60,
   });
 
-  const commentary = response.text?.trim().replace(/\s+/g, " ");
   return commentary || fallbackCommentary(ball);
 }
 
 export async function enrichCommentary(ball) {
   let commentary;
   try {
-    if(!hasViewers(ball.match_id))
-    {
-      commentry=fallbackCommentary(ball);
-    }
-    else commentary = await generateCommentary(ball);
+    commentary = await generateCommentary(ball);
   } catch (error) {
     console.error("AI commentary failed; using fallback:", error.message);
     commentary = fallbackCommentary(ball);

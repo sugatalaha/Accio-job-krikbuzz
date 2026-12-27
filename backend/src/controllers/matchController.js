@@ -1,6 +1,47 @@
 import { z } from "zod";
 import { pool, redis } from "../db/index.js";
 import { broadcast } from "../realtime.js";
+import { askGemini } from "../services/aiService.js";
+
+const ABUSE_REGEX = /(idiot|hate|kill|abuse)/i;
+
+async function isAbusiveChat(text) {
+  if (ABUSE_REGEX.test(text)) return true;
+  try {
+    const verdict = await askGemini({
+      systemInstruction:
+        'You are a chat moderator for a live cricket match. Reply with exactly one word: "BLOCK" if the message contains hate speech, harassment, threats, slurs, or personal abuse; otherwise reply "ALLOW". Normal cricket excitement or criticism of gameplay is allowed.',
+      prompt: text,
+      maxOutputTokens: 10,
+    });
+    return verdict?.toUpperCase().startsWith("BLOCK") || false;
+  } catch (error) {
+    console.error("AI moderation failed; using regex fallback:", error.message);
+    return false;
+  }
+}
+
+function fallbackAskMatch(question, facts) {
+  const q = question.toLowerCase();
+  const topBatter = facts.batters[0];
+  const topBowler = facts.bowlers[0];
+
+  if (topBatter && /top scorer|highest scorer|most runs|leading.*scorer/.test(q)) {
+    return `${topBatter.batter} is the top scorer with ${topBatter.runs} runs off ${topBatter.balls} balls.`;
+  }
+  if (topBowler && /top bowler|most wickets|leading.*wicket|best bowler/.test(q)) {
+    return `${topBowler.bowler} leads the bowling with ${topBowler.wickets} wicket${topBowler.wickets === 1 ? "" : "s"} for ${topBowler.runs_conceded} runs.`;
+  }
+  if (/score|runs|wickets|overs|run rate|rr/.test(q)) {
+    return `${facts.team_a} vs ${facts.team_b} is at ${facts.runs}/${facts.wickets} in ${facts.overs} overs (run rate ${facts.run_rate}).`;
+  }
+  if (/six|sixes|four|fours|boundar/.test(q)) {
+    const fours = facts.batters.reduce((sum, b) => sum + b.fours, 0);
+    const sixes = facts.batters.reduce((sum, b) => sum + b.sixes, 0);
+    return `There have been ${fours} fours and ${sixes} sixes so far.`;
+  }
+  return "I can only answer questions based on stored match statistics (score, overs, run rate, batters, bowlers, and boundaries).";
+}
 
 export const validMatch = async (id, res) => {
   const result = await pool.query("SELECT * FROM matches WHERE id=$1", [id]);
@@ -92,7 +133,7 @@ export const createChatMessage = async (req, res) => {
   if (count > 5)
     return res.status(429).json({ error: "Chat rate limit exceeded" });
   const text = z.string().min(1).max(500).parse(req.body.text);
-  if (/(idiot|hate|kill|abuse)/i.test(text))
+  if (await isAbusiveChat(text))
     return res.status(422).json({ error: "Message blocked by moderation" });
   const result = await pool.query(
     "INSERT INTO chat_messages(match_id,user_id,text) VALUES($1,$2,$3) RETURNING *",
@@ -103,19 +144,62 @@ export const createChatMessage = async (req, res) => {
 };
 
 export const askMatch = async (req, res) => {
-  if (!(await validMatch(req.params.id, res))) return;
-  const question = String(req.body.question || "").toLowerCase();
-  const result = await pool.query(
-    "SELECT batter,SUM(runs)::int AS runs FROM balls WHERE match_id=$1 GROUP BY batter ORDER BY runs DESC LIMIT 1",
-    [req.params.id],
-  );
-  const topScorer = result.rows[0];
-  if (topScorer && /top scorer|highest scorer|most runs/.test(question))
-    return res.json({
-      answer: `${topScorer.batter} is the top scorer with ${topScorer.runs} runs.`,
+  const match = await validMatch(req.params.id, res);
+  if (!match) return;
+
+  const parsed = z.string().trim().min(1).max(300).safeParse(req.body?.question);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Question is required" });
+  }
+  const question = parsed.data;
+
+  const [battersRes, bowlersRes] = await Promise.all([
+    pool.query(
+      `SELECT batter, SUM(runs)::int AS runs, COUNT(*)::int AS balls,
+              COUNT(*) FILTER (WHERE runs = 4)::int AS fours,
+              COUNT(*) FILTER (WHERE runs = 6)::int AS sixes
+       FROM balls WHERE match_id=$1
+       GROUP BY batter ORDER BY runs DESC, balls ASC`,
+      [req.params.id],
+    ),
+    pool.query(
+      `SELECT bowler,
+              COUNT(*) FILTER (WHERE wicket)::int AS wickets,
+              SUM(runs + extras)::int AS runs_conceded,
+              COUNT(*)::int AS balls
+       FROM balls WHERE match_id=$1
+       GROUP BY bowler ORDER BY wickets DESC, runs_conceded ASC`,
+      [req.params.id],
+    ),
+  ]);
+
+  const legalBalls = Number(match.legal_balls || 0);
+  const runs = Number(match.runs || 0);
+  const facts = {
+    title: match.title,
+    team_a: match.team_a,
+    team_b: match.team_b,
+    innings: match.innings,
+    runs,
+    wickets: Number(match.wickets || 0),
+    legal_balls: legalBalls,
+    overs: `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`,
+    run_rate: legalBalls ? (runs / (legalBalls / 6)).toFixed(2) : "0.00",
+    batters: battersRes.rows,
+    bowlers: bowlersRes.rows,
+  };
+
+  try {
+    const aiAnswer = await askGemini({
+      systemInstruction:
+        "You are a factual cricket match assistant. Answer the user's question in 1-2 concise sentences using ONLY the supplied JSON database aggregates. Never invent, estimate, or assume any numbers or facts not present in the JSON. If the question cannot be answered from the supplied data, state clearly that you can only answer questions based on stored match statistics.",
+      prompt: JSON.stringify({ question, match_data: facts }),
+      maxOutputTokens: 120,
     });
-  res.json({
-    answer:
-      "I can answer stored match questions such as “Who is the top scorer?”",
-  });
+    if (aiAnswer) return res.json({ answer: aiAnswer });
+  } catch (error) {
+    console.error("AI askMatch failed; using DB fallback:", error.message);
+  }
+
+  return res.json({ answer: fallbackAskMatch(question, facts) });
 };

@@ -15,9 +15,11 @@ export default function PredictionsPanel({ match, balls, requireAuth, onError })
 
   const refresh = () => request(`/api/matches/${match.id}/leaderboard`).then((data) => setEntries(data.leaderboard || [])).catch(() => {});
 
+  const completedOvers = Math.floor(balls.length / 6);
+
   useEffect(() => {
     if (match) refresh();
-  }, [match?.id]);
+  }, [match?.id, completedOvers]);
 
   async function submit() {
     if (!requireAuth()) return;

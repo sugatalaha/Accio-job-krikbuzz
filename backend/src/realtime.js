@@ -2,10 +2,7 @@ import { pool } from "./db/index.js";
 
 const clients = new Map();
 
-export const hasViewers=(matchId)=>
-{
-  return (clients.get(matchId)?.size || 0)>0;
-}
+export const hasViewers = (matchId) => (clients.get(matchId)?.size || 0) > 0;
 
 export const broadcast = (matchId, message) => {
   for (const client of clients.get(matchId) || []) {

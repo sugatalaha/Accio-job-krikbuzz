@@ -3,6 +3,38 @@ import { broadcast } from "../realtime.js";
 import { enrichCommentary } from "../services/commentaryService.js";
 import { validMatch } from "./matchController.js";
 
+const ADJACENT_BUCKETS = {
+  "0-5": ["6-10"],
+  "6-10": ["0-5", "11+"],
+  "11+": ["6-10"],
+};
+
+function bucketForRuns(totalRuns) {
+  if (totalRuns <= 5) return "0-5";
+  if (totalRuns <= 10) return "6-10";
+  return "11+";
+}
+
+async function scoreOverPredictions(client, matchId, innings, overNum) {
+  const sumResult = await client.query(
+    "SELECT COALESCE(SUM(runs + extras), 0)::int AS total FROM balls WHERE match_id=$1 AND innings=$2 AND over_num=$3",
+    [matchId, innings, overNum],
+  );
+  const actualBucket = bucketForRuns(sumResult.rows[0].total);
+  const adjacent = ADJACENT_BUCKETS[actualBucket];
+
+  await client.query(
+    `UPDATE predictions
+     SET points = CASE
+       WHEN bucket = $4 THEN 10
+       WHEN bucket = ANY($5::text[]) THEN 3
+       ELSE 0
+     END
+     WHERE match_id=$1 AND innings=$2 AND over_num=$3`,
+    [matchId, innings, overNum, actualBucket, adjacent],
+  );
+}
+
 export async function deliver(matchId) {
   const client = await pool.connect();
   try {
@@ -45,9 +77,15 @@ export async function deliver(matchId) {
       "UPDATE matches SET runs=runs+$1,wickets=wickets+$2,legal_balls=legal_balls+1,updated_at=now() WHERE id=$3",
       [runs, wicket ? 1 : 0, matchId],
     );
+    if (ball === 6) {
+      await scoreOverPredictions(client, matchId, match.innings, over);
+    }
     await client.query("COMMIT");
     const delivery = result.rows[0];
     broadcast(matchId, { type: "ball", ...delivery });
+    if (ball === 6) {
+      broadcast(matchId, { type: "leaderboard", innings: match.innings, over });
+    }
     void enrichCommentary(delivery).catch((error) =>
       console.error("Commentary update failed:", error),
     );
